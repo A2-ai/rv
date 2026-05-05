@@ -13,7 +13,7 @@ use log::warn;
 use rv::cli::{
     Context, OutputFormat, RCommandLookup, ResolveMode, SCRIPT_CONFIG_RE, SyncHelper, export_renv,
     extract_script_config, find_r_repositories, init, init_structure, migrate_renv,
-    resolve_dependencies, resolve_r_lookup, tree,
+    resolve_dependencies, resolve_r_lookup, tree, update_rv,
 };
 use rv::r_finder::get_r_from_path;
 use rv::system_req::{SysDep, SysInstallationStatus};
@@ -291,6 +291,18 @@ pub enum Command {
         #[clap(subcommand)]
         subcommand: DocsSubcommand,
     },
+    /// Manage rv itself
+    #[clap(name = "self")]
+    RvSelf {
+        #[clap(subcommand)]
+        subcommand: SelfSubcommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum SelfSubcommand {
+    /// Update rv to the latest version
+    Update,
 }
 
 #[derive(Debug, Subcommand)]
@@ -1326,6 +1338,12 @@ fn try_main() -> Result<()> {
             let cmd = Cli::command();
             let output = cli_docs::generate_commands_list(&cmd, !no_description);
             println!("{}", output);
+        }
+
+        Command::RvSelf {
+            subcommand: SelfSubcommand::Update,
+        } => {
+            update_rv()?;
         }
 
         Command::Run {
