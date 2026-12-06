@@ -451,4 +451,53 @@ mod tests {
             .unwrap();
         assert_eq!(mtime_recursive(root).unwrap(), after_sync);
     }
+
+    fn zip_with(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        use std::io::Write;
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for (name, content) in entries {
+            writer.start_file(*name, options).unwrap();
+            writer.write_all(content).unwrap();
+        }
+        writer.finish().unwrap().into_inner()
+    }
+
+    // Windows binary packages are .zip archives, unpacked by `untar_archive`.
+    #[test]
+    fn untar_archive_unpacks_a_zip() {
+        let description: &[u8] = b"Package: pkg\nVersion: 1.0.0\n";
+        let bytes = zip_with(&[
+            ("pkg/DESCRIPTION", description),
+            ("pkg/R/pkg", b"lazy-load database"),
+        ]);
+        let dest = tempfile::tempdir().unwrap();
+
+        let (dir, hash) = untar_archive(bytes.as_slice(), dest.path(), true).unwrap();
+
+        assert_eq!(dir, Some(dest.path().join("pkg")));
+        assert_eq!(
+            fs::read(dest.path().join("pkg").join("DESCRIPTION")).unwrap(),
+            description
+        );
+        assert_eq!(
+            fs::read(dest.path().join("pkg").join("R").join("pkg")).unwrap(),
+            b"lazy-load database"
+        );
+        assert_eq!(hash, Some(hex::encode(Sha256::digest(&bytes))));
+    }
+
+    // A downloaded archive must not write outside the folder it is unpacked into.
+    #[test]
+    fn untar_archive_keeps_zip_entries_inside_dest() {
+        let bytes = zip_with(&[("pkg/DESCRIPTION", b"Package: pkg\n"), ("../escaped", b"x")]);
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join("dest");
+
+        // Refusing the archive and unpacking it without the escaping entry are both fine.
+        let _ = untar_archive(bytes.as_slice(), &dest, false);
+
+        assert!(!root.path().join("escaped").exists());
+    }
 }
