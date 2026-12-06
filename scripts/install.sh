@@ -171,19 +171,27 @@ elif [ "$os" = "linux" ]; then
     
     log_verbose "glibc detection result: '$glibc_version'"
 
+    # The oldest glibc each gnu build runs on: the x86_64 build needs 2.28, but the aarch64
+    # build needs 2.34. Below that, the static musl build runs anywhere.
+    if [ "$arch" = "aarch64" ]; then
+        glibc_floor="2.34"
+    else
+        glibc_floor="2.28"
+    fi
+
     if [ -n "$glibc_version" ]; then
         echo "Detected glibc version: $glibc_version"
         log_verbose "glibc version found: $glibc_version"
-        log_verbose "Comparing against threshold 2.28"
+        log_verbose "Comparing against threshold $glibc_floor for $arch"
         
-        if version_compare "$glibc_version" "2.28"; then
+        if version_compare "$glibc_version" "$glibc_floor"; then
             os_pattern="unknown-linux-gnu"
-            echo "glibc >= 2.28, using gnu target"
-            log_verbose "DECISION: glibc $glibc_version >= 2.28, selected gnu target"
+            echo "glibc >= $glibc_floor, using gnu target"
+            log_verbose "DECISION: glibc $glibc_version >= $glibc_floor, selected gnu target"
         else
             os_pattern="unknown-linux-musl"
-            echo "glibc < 2.28, using musl target for compatibility"
-            log_verbose "DECISION: glibc $glibc_version < 2.28, selected musl target"
+            echo "glibc < $glibc_floor, using musl target for compatibility"
+            log_verbose "DECISION: glibc $glibc_version < $glibc_floor, selected musl target"
         fi
     else
         echo "Could not determine glibc version, defaulting to musl target for compatibility"
