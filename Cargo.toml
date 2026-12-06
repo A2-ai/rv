@@ -36,7 +36,7 @@ flate2 = "1"
 tar = "0.4"
 # we pin zip temporarily because it introduced a dep called typed-path which has some blanket impls
 # messing with normal std: https://github.com/zip-rs/zip2/issues/556
-zip = { version = "8", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 # HTTP requests
 ureq = { version = "3", features = ["platform-verifier", "json"] }
 sha2 = "0.11"
