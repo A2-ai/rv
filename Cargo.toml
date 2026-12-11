@@ -72,8 +72,9 @@ cli = [
   "dep:env_logger",
   "dep:jiff",
   "dep:ctrlc",
-  "dep:self_update"
 ]
+# Package manager can choose to disable it if they want to
+self-update = ["dep:self_update"]
 
 [dev-dependencies]
 insta = "1"
