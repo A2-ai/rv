@@ -1,5 +1,6 @@
 use self_update::cargo_crate_version;
 use self_update::errors::Error;
+use self_update::update::UpdateStrategy;
 
 pub fn update_rv() -> anyhow::Result<()> {
     let result = self_update::backends::github::Update::configure()
@@ -9,6 +10,8 @@ pub fn update_rv() -> anyhow::Result<()> {
         .show_download_progress(true)
         .check_install_path_writable(true)
         .current_version(cargo_crate_version!())
+        // while rv is < 1.0
+        .update_strategy(UpdateStrategy::Latest)
         .build()
         .and_then(|updater| updater.update());
 
