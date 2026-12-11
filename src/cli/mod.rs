@@ -5,6 +5,8 @@ mod sync;
 pub mod utils;
 
 pub use crate::{Context, RCommandLookup, ResolveMode};
+#[cfg(feature = "self-update")]
+pub use commands::update_rv;
 pub use commands::{
     SCRIPT_CONFIG_RE, export_renv, extract_script_config, find_r_repositories, init,
     init_structure, migrate_renv, tree,
