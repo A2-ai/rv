@@ -75,7 +75,7 @@ jobs:
         run: rustup target add x86_64-apple-darwin
 
       - name: Cargo build
-        run: cargo build --features=cli --release --target ${{ matrix.target }}
+        run: cargo build --features=cli,self-update --release --target ${{ matrix.target }}
 
       - name: Check that rv version matches the tag
         run: python .github/scripts/tag_check.py "${{  github.ref_name }}"
@@ -134,7 +134,7 @@ jobs:
       - name: Cargo build
         run: |
           . "$HOME/.cargo/env"
-          cargo build --features=cli --release --target x86_64-unknown-linux-gnu
+          cargo build --features=cli,self-update --release --target x86_64-unknown-linux-gnu
 
       - name: Check that rv version matches the tag
         run: |

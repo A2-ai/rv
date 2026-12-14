@@ -77,7 +77,7 @@ If you'd like to install the current version of the project as a binary, you can
 ```bash
 just install
 // or
-cargo install --path . --features cli
+cargo install --path . --features cli,self-update
 ```
 
 ### Unit testing

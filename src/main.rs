@@ -10,6 +10,8 @@ use serde_json::json;
 
 use anyhow::anyhow;
 use log::warn;
+#[cfg(feature = "self-update")]
+use rv::cli::update_rv;
 use rv::cli::{
     Context, OutputFormat, RCommandLookup, ResolveMode, SCRIPT_CONFIG_RE, SyncHelper, export_renv,
     extract_script_config, find_r_repositories, init, init_structure, migrate_renv,
@@ -291,6 +293,20 @@ pub enum Command {
         #[clap(subcommand)]
         subcommand: DocsSubcommand,
     },
+    /// Manage rv itself
+    #[cfg(feature = "self-update")]
+    #[clap(name = "self")]
+    RvSelf {
+        #[clap(subcommand)]
+        subcommand: SelfSubcommand,
+    },
+}
+
+#[cfg(feature = "self-update")]
+#[derive(Debug, Subcommand)]
+pub enum SelfSubcommand {
+    /// Update rv to the latest version
+    Update,
 }
 
 #[derive(Debug, Subcommand)]
@@ -1326,6 +1342,13 @@ fn try_main() -> Result<()> {
             let cmd = Cli::command();
             let output = cli_docs::generate_commands_list(&cmd, !no_description);
             println!("{}", output);
+        }
+
+        #[cfg(feature = "self-update")]
+        Command::RvSelf {
+            subcommand: SelfSubcommand::Update,
+        } => {
+            update_rv()?;
         }
 
         Command::Run {
