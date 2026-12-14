@@ -28,7 +28,7 @@ dependencies = ["R6"]
 
 fn rv_sync(cache: &Path, config: &Path, extra: &[&str]) -> assert_cmd::Command {
     let mut cmd = cargo::cargo_bin_cmd!();
-    cmd.env("RV_CACHE_DIR", cache);
+    cmd.env("RV_CACHE_DIR", cache).env_remove("RV_R_BIN");
     cmd.args(["-v", "--config-file", config.to_str().unwrap(), "sync"]);
     cmd.args(extra);
     cmd

@@ -102,7 +102,7 @@ fn render_config(
         .collect::<Vec<_>>()
         .join(",\n");
     // get time. Try to round to seconds, but if error, leave as unrounded
-    let time = jiff::Zoned::now();
+    let time = jiff::ZonedDateTime::now();
     // Format the time as just the date (YYYY-MM-DD)
     let time = time.date().to_string();
 

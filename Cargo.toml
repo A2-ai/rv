@@ -1,15 +1,15 @@
 [package]
 name = "rv"
-version = "0.23.3"
+version = "0.24.0"
 edition = "2024"
 license = "MIT"
 
 [dependencies]
-toml = "1.1.6+spec-1.1.0"
+toml = "1.1.6"
 serde_json = "1"
 url = { version = "2", features = ["serde"] }
 # To write the lockfile in the way we want + add/remove things from rproject.toml
-toml_edit = "0.25.15+spec-1.1.0"
+toml_edit = "0.25.15"
 serde = { version = "1", features = ["derive"] }
 # There's a regex to grab the R version from a string and some to parse package files
 regex = "1"
@@ -25,10 +25,9 @@ rmp-serde = "1"
 thiserror = "2"
 fs-err = "3"
 # FS things
-walkdir = "2"
+walkdir = "3"
 tempfile = "3"
 reflink-copy = "0.1"
-filetime = "0.2.25"
 # For Windows paths
 dunce = "1"
 # Handling tarballs from repositories or direct url sources
@@ -54,14 +53,14 @@ clap-verbosity-flag = { version = "3", optional = true }
 rayon = { version = "1", optional = true }
 anyhow = { version = "1", optional = true }
 env_logger = { version = "0.11", optional = true }
-jiff = { version = "0.2", optional = true }
+jiff = { version = "1", optional = true }
 ctrlc = { version = "3", optional = true, features = ["termination"] }
 libc = "0.2.172"
 taplo = "0.14.0"
 self_update = { version = "1.3", optional = true, default-features = false, features = ["github", "ureq", "rustls", "native-certs", "progress-bar", "archive-tar", "compression-tar-gz", "archive-zip", "compression-zip-deflate"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { version = "0.31", default-features = false, features = ["fs"] }
+nix = { version = "0.32", default-features = false, features = ["fs"] }
 
 [features]
 cli = [
@@ -81,8 +80,8 @@ insta = "1"
 mockito = "1"
 assert_cmd = "2"
 predicates = "3"
-rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring", "pem"] }
-rustls = { version = "0.23", features = ["ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "aws_lc_rs", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 yaml_serde = "0.10"
 
 [profile.release]

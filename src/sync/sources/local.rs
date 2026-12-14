@@ -137,8 +137,7 @@ pub(crate) fn install_package(
 
     // If it's a dir, save the dir mtime and if it's a tarball its sha
     let metadata = if canon_path.is_dir() {
-        let local_mtime = mtime_recursive(&actual_path)?;
-        LocalMetadata::Mtime(local_mtime.unix_seconds())
+        LocalMetadata::Mtime(mtime_recursive(&actual_path)?)
     } else {
         LocalMetadata::Sha(sha.unwrap())
     };
