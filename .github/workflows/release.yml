@@ -1,15 +1,19 @@
 name: Release
 
+# Tags build and publish a release. Pushes to main only run the builds, to catch
+# release-only breakage (cross-compilation, linking) before tagging.
 on:
   push:
     tags: ["v*.*.*"]
+    branches:
+      - main
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
 
 env:
   # Cross-compilation for aarch64 requires a different linker
   CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
-  # Add linker and CC for musl target
-  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: aarch64-linux-gnu-gcc
-  CC_aarch64_unknown_linux_musl: aarch64-linux-gnu-gcc
 
 permissions:
   contents: read
@@ -36,7 +40,7 @@ jobs:
             target: x86_64-pc-windows-msvc
           - os: ubuntu-22.04
             target: aarch64-unknown-linux-gnu
-          - os: macos-14
+          - os: macos-15
             target: x86_64-apple-darwin
           - os: macos-15
             target: aarch64-apple-darwin
@@ -65,19 +69,26 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y musl-tools musl-dev
-          if [[ "${{ matrix.target }}" == "aarch64-unknown-linux-musl" ]]; then
-            sudo apt-get install -y gcc-aarch64-linux-gnu
-          fi
           rustup target add ${{ matrix.target }}
+
+      - name: Install cargo-zigbuild
+        if: ${{ matrix.target == 'aarch64-unknown-linux-musl' }}
+        run: pip3 install cargo-zigbuild
 
       - name: Install Rust crosscompile target (macOS Intel)
         if: ${{ matrix.target == 'x86_64-apple-darwin' }}
         run: rustup target add x86_64-apple-darwin
 
       - name: Cargo build
+        if: ${{ matrix.target != 'aarch64-unknown-linux-musl' }}
         run: cargo build --features=cli,self-update --release --target ${{ matrix.target }}
 
+      - name: Cargo build (zigbuild)
+        if: ${{ matrix.target == 'aarch64-unknown-linux-musl' }}
+        run: cargo zigbuild --features=cli,self-update --release --target ${{ matrix.target }}
+
       - name: Check that rv version matches the tag
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         run: python .github/scripts/tag_check.py "${{  github.ref_name }}"
 
       - name: Archive (UNIX)
@@ -85,22 +96,24 @@ jobs:
           mkdir -p artifacts
           cp -av target/${{ matrix.target }}/release/rv .
           tar -czf ${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.target }}.tar.gz rv
-        if: ${{ ! startsWith(matrix.os, 'windows') }}
+        if: ${{ startsWith(github.ref, 'refs/tags/') && ! startsWith(matrix.os, 'windows') }}
 
       - name: Archive (Windows)
         run: |
           mkdir -p artifacts
           cp target/${{ matrix.target }}/release/rv.exe .
           Compress-Archive rv.exe ${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.target }}.zip
-        if: ${{ startsWith(matrix.os, 'windows') }}
+        if: ${{ startsWith(github.ref, 'refs/tags/') && startsWith(matrix.os, 'windows') }}
 
       - name: Attest Build Provenance
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         uses: actions/attest-build-provenance@v1
         continue-on-error: true
         with:
           subject-path: ${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.target }}.*
 
       - uses: actions/upload-artifact@v4
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         with:
           name: ${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.target }}
           path: ${{ github.event.repository.name }}-${{ github.ref_name }}-${{ matrix.target }}.*
@@ -137,22 +150,26 @@ jobs:
           cargo build --features=cli,self-update --release --target x86_64-unknown-linux-gnu
 
       - name: Check that rv version matches the tag
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         run: |
           . "$HOME/.cargo/env"
           python3 .github/scripts/tag_check.py "${{ github.ref_name }}"
 
       - name: Archive
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         run: |
           cp -av target/x86_64-unknown-linux-gnu/release/rv .
           tar -czf ${{ github.event.repository.name }}-${{ github.ref_name }}-x86_64-unknown-linux-gnu.tar.gz rv
 
       - name: Attest Build Provenance
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         uses: actions/attest-build-provenance@v1
         continue-on-error: true
         with:
           subject-path: ${{ github.event.repository.name }}-${{ github.ref_name }}-x86_64-unknown-linux-gnu.tar.gz
 
       - uses: actions/upload-artifact@v4
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
         with:
           name: ${{ github.event.repository.name }}-${{ github.ref_name }}-x86_64-unknown-linux-gnu
           path: ${{ github.event.repository.name }}-${{ github.ref_name }}-x86_64-unknown-linux-gnu.tar.gz
@@ -160,6 +177,7 @@ jobs:
           retention-days: 7
 
   Release:
+    if: ${{ startsWith(github.ref, 'refs/tags/') }}
     needs: [Release-Build, Release-Build-AlmaLinux]
     runs-on: ubuntu-22.04
     permissions:
