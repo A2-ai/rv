@@ -1,3 +1,18 @@
+## v0.24.0 - December 14, 2026
+
+This release adds `rv self update`, supports system dependencies on Ubuntu 26.04 and reads repositories that only publish a compressed `PACKAGES.gz` index.
+
+### 🎉 New Features
+- **`rv self update`**: rv can now update itself to the latest release.
+
+### ⚡ Improvements
+- **Ubuntu 26.04 support**
+- **Repositories with only `PACKAGES.gz`**: When a repository has no `PACKAGES` file, rv now falls back to `PACKAGES.gz`, like R does.
+
+### 🐛 Bug Fixes
+- **`install.sh` on aarch64 with an older glibc**: The install script now picks the musl build on aarch64 hosts with glibc older than 2.34 (RHEL/Alma/Rocky 8, Ubuntu 20.04, Debian 11).
+
+
 ## v0.23.3 - October 21, 2026
 
 This patch release makes rebuilding local source packages much faster, especially on network filesystems, and fixes R-Universe repositories whose URL ends in a `/`.
