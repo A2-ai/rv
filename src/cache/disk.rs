@@ -1,9 +1,7 @@
 use std::collections::HashMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
-use filetime::FileTime;
 use fs_err as fs;
 use url::Url;
 use walkdir::WalkDir;
@@ -202,14 +200,10 @@ impl DiskCache {
         let path = self.get_package_db_path(repo_url);
 
         if path.exists() {
-            let metadata = path.metadata().expect("to work");
-            let created = FileTime::from_last_modification_time(&metadata).unix_seconds() as u64;
-            let now = SystemTime::now()
-                .duration_since(SystemTime::UNIX_EPOCH)
-                .unwrap()
-                .as_secs();
+            let modified = path.metadata().and_then(|m| m.modified()).expect("to work");
+            let age = modified.elapsed().unwrap_or_default().as_secs();
 
-            return if (now - created) > self.packages_timeout {
+            return if age > self.packages_timeout {
                 (path, false)
             } else {
                 (path, true)

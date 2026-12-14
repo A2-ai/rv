@@ -64,20 +64,20 @@ fn copy_source(
     {
         let entry = entry?;
         let target = destination.join(entry.path().strip_prefix(source).unwrap());
-        let metadata = entry.metadata()?;
+        let metadata = fs::metadata(entry.path())?;
         if metadata.is_dir() {
             fs::create_dir_all(&target)?;
             directories.push((target, metadata));
         } else {
             fs::copy(entry.path(), &target)?;
-            preserve_mtime(&target, &metadata);
+            preserve_mtime(&target, metadata.modified());
         }
     }
     // Restore directory metadata after populating them, including read-only
     // directories and the mtimes changed by creating their children.
     for (path, metadata) in directories.into_iter().rev() {
         fs::set_permissions(&path, metadata.permissions())?;
-        preserve_mtime(&path, &metadata);
+        preserve_mtime(&path, metadata.modified());
     }
     Ok(())
 }

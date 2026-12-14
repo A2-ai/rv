@@ -2,8 +2,8 @@ use fs_err as fs;
 use std::fs::Metadata;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-use filetime::FileTime;
 use flate2::read::GzDecoder;
 use sha2::{Digest, Sha256};
 use tar::Archive;
@@ -42,9 +42,11 @@ fn symlink(target: &Path, link: &Path) -> std::io::Result<()> {
 /// Copies the mtime of a file onto its copy.
 /// It can fail on Windows because it requires write which can have issues with some files
 /// but let it continue either way
-pub(crate) fn preserve_mtime(destination: &Path, metadata: &Metadata) {
-    let mtime = FileTime::from_last_modification_time(metadata);
-    if let Err(e) = filetime::set_file_mtime(destination, mtime) {
+pub(crate) fn preserve_mtime(destination: &Path, mtime: std::io::Result<SystemTime>) {
+    let res = mtime.and_then(|mtime| {
+        std::fs::set_times(destination, std::fs::FileTimes::new().set_modified(mtime))
+    });
+    if let Err(e) = res {
         log::debug!(
             "Could not preserve mtime for {}: {e}",
             destination.display()
@@ -75,7 +77,7 @@ pub(crate) fn copy_folder(
             fs::create_dir_all(&out_path)?;
         } else {
             fs::copy(path, &out_path)?;
-            preserve_mtime(&out_path, &entry.metadata()?);
+            preserve_mtime(&out_path, entry.metadata()?.modified());
         }
     }
 
@@ -133,7 +135,7 @@ fn copy_folder_parallel(
                     fs::create_dir_all(parent)?;
                 }
                 fs::copy(path, &out_path)?;
-                preserve_mtime(&out_path, &entry.metadata()?);
+                preserve_mtime(&out_path, entry.metadata()?.modified());
             }
             Ok::<(), std::io::Error>(())
         })
@@ -154,10 +156,11 @@ fn metadata(path: impl AsRef<Path>) -> Result<Metadata, std::io::Error> {
 ///
 /// Everything rv writes in a project (lockfile, config, library) is skipped.
 /// See https://github.com/A2-ai/rv/issues/525
-pub(crate) fn mtime_recursive(folder: impl AsRef<Path>) -> Result<FileTime, std::io::Error> {
+pub(crate) fn mtime_recursive(folder: impl AsRef<Path>) -> Result<i64, std::io::Error> {
     let meta = metadata(folder.as_ref())?;
+    let root_mtime = meta.modified()?;
     if !meta.is_dir() {
-        return Ok(FileTime::from_last_modification_time(&meta));
+        return Ok(unix_seconds(root_mtime));
     }
 
     // TODO: filter out hidden files/folders?
@@ -192,13 +195,10 @@ pub(crate) fn mtime_recursive(folder: impl AsRef<Path>) -> Result<FileTime, std:
                         return None;
                     }
                 };
-                let sym_mtime = FileTime::from_last_modification_time(&sym_meta);
+                let sym_mtime = sym_meta.modified().ok()?;
                 // Walkdir follows symlinks.
                 match e.metadata() {
-                    Ok(target_meta) => {
-                        let target_mtime = FileTime::from_last_modification_time(&target_meta);
-                        Some(sym_mtime.max(target_mtime))
-                    }
+                    Ok(target_meta) => Some(sym_mtime.max(target_meta.modified().ok()?)),
                     Err(err) => {
                         log::debug!(
                             "failed to determine mtime of symlink target for {}: {}",
@@ -220,12 +220,17 @@ pub(crate) fn mtime_recursive(folder: impl AsRef<Path>) -> Result<FileTime, std:
                         return None;
                     }
                 };
-                Some(FileTime::from_last_modification_time(&meta))
+                meta.modified().ok()
             }
         })
         .max() // or_else handles the case where there are no files in the directory.
-        .unwrap_or_else(|| FileTime::from_last_modification_time(&meta));
-    Ok(max_mtime)
+        .unwrap_or(root_mtime);
+    Ok(unix_seconds(max_mtime))
+}
+
+fn unix_seconds(time: SystemTime) -> i64 {
+    time.duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64)
 }
 
 /// Untars an archive in the given destination folder, returning a path to the first folder in what
@@ -427,7 +432,10 @@ mod tests {
         .unwrap();
 
         let before = mtime_recursive(root).unwrap();
-        let after_sync = FileTime::from_unix_time(before.unix_seconds() + 500, 0);
+        let after_sync = before + 500;
+        let after_sync_times = std::fs::FileTimes::new().set_modified(
+            SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(after_sync as u64),
+        );
 
         // What a sync writes: the library, the lockfile and, since both are new entries in it,
         // the mtime of the project folder itself
@@ -442,13 +450,16 @@ mod tests {
             root.join(CONFIG_FILENAME),
             library.join(LIBRARY_METADATA_FILENAME),
         ] {
-            filetime::set_file_mtime(&p, after_sync).unwrap();
+            std::fs::set_times(&p, after_sync_times).unwrap();
         }
         assert_eq!(mtime_recursive(root).unwrap(), before);
 
         // But the package sources still count
-        filetime::set_file_mtime(root.join("R").join("pkg").join("DESCRIPTION"), after_sync)
-            .unwrap();
+        std::fs::set_times(
+            root.join("R").join("pkg").join("DESCRIPTION"),
+            after_sync_times,
+        )
+        .unwrap();
         assert_eq!(mtime_recursive(root).unwrap(), after_sync);
     }
 

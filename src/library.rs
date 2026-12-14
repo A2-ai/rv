@@ -206,7 +206,7 @@ impl Library {
                                     Ok(m) => m,
                                     Err(_) => return false,
                                 };
-                            current_mtime.unix_seconds() == *local_mtime
+                            current_mtime == *local_mtime
                         }
                         LocalMetadata::Sha(local_sha) => {
                             if let Some(s) = sha {
